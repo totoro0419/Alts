@@ -28,7 +28,23 @@ let stored=JSON.parse(localStorage.getItem(key));check('checkbox persisted',stor
 doc=await load();let sel=qs('.day-nav select');sel.value='2';sel.dispatchEvent(new win.Event('change',{bubbles:true}));check('completion survives refresh',qs('#screen .task input').checked);
 qs('#screen .task-actions button').click();check('edit dialog opens',qs('#editor').open);qs('#editMin').value='151';qs('#editForm').requestSubmit();check('edit saves duration',JSON.parse(localStorage.getItem(key)).tasks.some(t=>t.id==='t2-0'&&t.min===151));
 check('timer removed',!qs('.timer')&&!qs('#timerStart')&&!qs('#timerTask'));check('print feature removed',!qs('#print')&&!qs('#printArea'));
-check('remaining time shown',qs('#summary').textContent.includes('残り時間'));
+const metric=(key)=>Number(qs('[data-metric="'+key+'"] strong').dataset.minutes);
+function verifyMetrics(label){
+ const stored=JSON.parse(localStorage.getItem(key)),ts=stored.tasks;
+ const dayIndex=ts.find(t=>t.id==='t2-0').day;
+ const dt=new win.Date(),dateStr=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+ const todayDate=new win.Date(2026,10,27);const iso=i=>{const d=new win.Date(todayDate);d.setDate(d.getDate()+i);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+ const expectedToday=ts.filter(t=>!t.done&&iso(t.day)===dateStr).reduce((a,t)=>a+t.min,0);
+ check(label+' today remaining matches actual calendar day',metric('today')===expectedToday);
+ check(label+' cumulative completed estimate',metric('studied')===ts.filter(t=>t.done).reduce((a,t)=>a+t.min,0));
+ check(label+' full remaining estimate',metric('remaining')===ts.filter(t=>!t.done).reduce((a,t)=>a+t.min,0));
+}
+verifyMetrics('after duration edit');
+check('completed edit reflected',metric('studied')===151);
+const checked=qs('#screen .task input');checked.click();verifyMetrics('after uncheck');check('uncheck reduces cumulative',metric('studied')===0);
+qs('#screen .task input').click();verifyMetrics('after recheck');
+const todayBefore=metric('today');const changeDay=qs('.day-nav select');changeDay.value='6';changeDay.dispatchEvent(new win.Event('change',{bubbles:true}));check('today independent of browsing date',metric('today')===todayBefore);
+qs('.day-nav select').value='2';qs('.day-nav select').dispatchEvent(new win.Event('change',{bubbles:true}));
 qs('[data-view="stats"]').click();check('stats accessible',qs('#screen .bar-row')!==null);
 qs('[data-view="multi"]').click();check('multi default three days',doc.querySelectorAll('#screen .day').length===3);
 qs('[aria-label="表示日数"]').value='5';qs('[aria-label="表示日数"]').dispatchEvent(new win.Event('change',{bubbles:true}));check('multi five days',doc.querySelectorAll('#screen .day').length===5);

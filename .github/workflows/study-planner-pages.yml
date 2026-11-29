@@ -64,7 +64,7 @@ jobs:
           from pathlib import Path
           s=Path('/tmp/planner-dom.html').read_text()
           assert '<section class="day' in s
-          assert '66</strong>' in s
+          assert '累計学習済み（目安）' in s and '今日の残り（目安）' in s
           assert '<div class="task' in s
           print('Planner rendered successfully')
           PY
