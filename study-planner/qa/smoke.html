@@ -68,12 +68,18 @@ check('future plans untouched',future.every(o=>moved.tasks.some(t=>t.id===o.id&&
 check('no duplicate or lost tasks',moved.tasks.length===originalCount&&new Set(moved.tasks.map(t=>t.id)).size===originalCount);
 check('debt section after normal rows',!!qs('.debt-head')&&qs('.debt-head').previousElementSibling.classList.contains('task')&&!qs('.debt-head').previousElementSibling.classList.contains('debt-task'));
 check('all debt rows visible',doc.querySelectorAll('.debt-task').length===overdue.length);
+const debtRanks=[...doc.querySelectorAll('.debt-task')].map(r=>Number(r.dataset.priority));check('debt priority sorted',debtRanks.every((r,i)=>i===0||debtRanks[i-1]<=r));
+check('all rows have priority labels',[...doc.querySelectorAll('#screen .task')].every(r=>!!r.querySelector('.task-priority')&&r.dataset.priority!==undefined));
+check('December 1 physics urgent',qs('#s-t4-0').closest('.task').dataset.priority==='0');
+check('December 1 history first viewing high',qs('#s-t4-4').closest('.task').dataset.priority==='1');
+check('December 1 chemistry first pass high',qs('#s-t4-1').closest('.task').dataset.priority==='1');
+
 check('today includes debt minutes',metric('today')===moved.tasks.filter(t=>t.day===4&&!t.done).reduce((a,t)=>a+t.min,0));
 check('all overdue removed from old page',moved.tasks.every(t=>t.done||t.day>=4));
 const first=overdue[0];qs('#s-'+first.id).click();let completed=JSON.parse(localStorage.getItem(key));check('debt completion changes today and cumulative',completed.tasks.find(t=>t.id===first.id).done&&metric('today')===moved.tasks.filter(t=>t.day===4&&!t.done).reduce((a,t)=>a+t.min,0)-first.min&&metric('studied')===completed.tasks.filter(t=>t.done).reduce((a,t)=>a+t.min,0));
 doc=await load('2026-12-01');check('reload stable with original dates',JSON.parse(localStorage.getItem(key)).tasks.length===originalCount&&qs('#s-'+first.id).checked);
 doc=await load('2026-12-02');let next=JSON.parse(localStorage.getItem(key));check('next day carries still incomplete debt only',next.tasks.find(t=>t.id===first.id).day===4&&overdue.slice(1).every(o=>next.tasks.some(t=>t.id===o.id&&t.day===5&&t.originDay===o.day)));
-check('next day no task count growth',next.tasks.length===originalCount);
+check('next day no task count growth',next.tasks.length===originalCount);check('priority rises as exam approaches',qs('#s-t4-0').closest('.task').dataset.priority==='0');
 check('debt list horizontal fit',doc.documentElement.scrollWidth<=win.innerWidth+1);
 localStorage.removeItem(key);
 }
