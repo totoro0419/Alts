@@ -3,7 +3,7 @@
 if(!['localhost','127.0.0.1'].includes(location.hostname)){document.querySelector('#result').textContent='Local QA only';return;}
 const output=document.querySelector('#result'),results=[];const check=(label,ok)=>{results.push((ok?'PASS ':'FAIL ')+label);if(!ok)throw new Error(label)};
 const frame=document.createElement('iframe');frame.style.cssText='border:0;display:block';document.body.append(frame);
-const load=()=>new Promise((resolve,reject)=>{frame.onload=()=>resolve(frame.contentDocument);frame.onerror=reject;frame.src='./index.html?qa=layout'});
+const load=(date='2026-11-27')=>new Promise((resolve,reject)=>{frame.onload=()=>resolve(frame.contentDocument);frame.onerror=reject;frame.src='./index.html?qa=layout&qaDate='+date});
 const key='sideworks:study-planner:v1';
 try{
 localStorage.removeItem(key);
@@ -32,7 +32,7 @@ const metric=(key)=>Number(qs('[data-metric="'+key+'"] strong').dataset.minutes)
 function verifyMetrics(label){
  const stored=JSON.parse(localStorage.getItem(key)),ts=stored.tasks;
  const dayIndex=ts.find(t=>t.id==='t2-0').day;
- const dt=new win.Date(),dateStr=dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+ const dateStr='2026-11-27';
  const todayDate=new win.Date(2026,10,27);const iso=i=>{const d=new win.Date(todayDate);d.setDate(d.getDate()+i);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
  const expectedToday=ts.filter(t=>!t.done&&iso(t.day)===dateStr).reduce((a,t)=>a+t.min,0);
  check(label+' today remaining matches actual calendar day',metric('today')===expectedToday);
@@ -57,6 +57,24 @@ const oldv3=JSON.parse(localStorage.getItem(key));oldv3.planVersion=3;const phys
 qs('[data-view="all"]').click();check('no redundant subject prefixes', [...doc.querySelectorAll('#screen .task')].every(row=>!row.querySelector('.desc').textContent.startsWith('→ '+row.querySelector('.subject').textContent+'：')));
 qs('[data-view="settings"]').click();const merge=[...doc.querySelectorAll('#screen button')].find(b=>b.textContent==='重複予定を整理');check('duplicate recovery available',!!merge);win.confirm=()=>true;merge.click();v4=JSON.parse(localStorage.getItem(key));check('duplicate cleanup preserves completed record',v4.tasks.some(t=>t.id==='t8-4'&&t.done)&&!v4.tasks.some(t=>t.id==='qa-duplicate'));doc=await load();check('cleanup survives reload',!JSON.parse(localStorage.getItem(key)).tasks.some(t=>t.id==='qa-duplicate'));
 const legacy=JSON.parse(localStorage.getItem(key));legacy.planVersion=4;legacy.tasks=legacy.tasks.filter(t=>t.id!=='t6-7');const hist=legacy.tasks.find(t=>t.id==='t2-5');hist.desc="室町の外交・経済・文化｜1周目・×印";hist.min=45;localStorage.setItem(key,JSON.stringify(legacy));doc=await load();const v5=JSON.parse(localStorage.getItem(key));check('history migration preserves prior completed record',v5.tasks.some(t=>t.id==='t2-0'&&t.done&&t.min===151));check('history migration updates untouched task',v5.tasks.some(t=>t.id==='t2-5'&&t.desc.includes('065–067')&&t.min===60));check('holiday history task added once',v5.tasks.filter(t=>t.id==='t6-7').length===1);doc=await load();check('history task not duplicated after reload',JSON.parse(localStorage.getItem(key)).tasks.filter(t=>t.id==='t6-7').length===1);
+// Use a representative real study date, with one completed old task.
+const fixture=JSON.parse(localStorage.getItem(key));const oldDone=fixture.tasks.find(t=>t.id==='t2-0');oldDone.done=true;
+const overdue=fixture.tasks.filter(t=>!t.done&&t.day<4).map(t=>({id:t.id,day:t.day,min:t.min}));
+const future=fixture.tasks.filter(t=>t.day>4).map(t=>({id:t.id,day:t.day}));
+const originalCount=fixture.tasks.length;localStorage.setItem(key,JSON.stringify(fixture));doc=await load('2026-12-01');
+let moved=JSON.parse(localStorage.getItem(key));check('all overdue tasks moved to December 1',overdue.length>0&&overdue.every(o=>moved.tasks.some(t=>t.id===o.id&&t.day===4&&t.originDay===o.day&&t.min===o.min)));
+check('completed past task preserved',moved.tasks.some(t=>t.id===oldDone.id&&t.day===oldDone.day&&t.done));
+check('future plans untouched',future.every(o=>moved.tasks.some(t=>t.id===o.id&&t.day===o.day)));
+check('no duplicate or lost tasks',moved.tasks.length===originalCount&&new Set(moved.tasks.map(t=>t.id)).size===originalCount);
+check('debt section after normal rows',!!qs('.debt-head')&&qs('.debt-head').previousElementSibling.classList.contains('task')&&!qs('.debt-head').previousElementSibling.classList.contains('debt-task'));
+check('all debt rows visible',doc.querySelectorAll('.debt-task').length===overdue.length);
+check('today includes debt minutes',metric('today')===moved.tasks.filter(t=>t.day===4&&!t.done).reduce((a,t)=>a+t.min,0));
+check('all overdue removed from old page',moved.tasks.every(t=>t.done||t.day>=4));
+const first=overdue[0];qs('#s-'+first.id).click();let completed=JSON.parse(localStorage.getItem(key));check('debt completion changes today and cumulative',completed.tasks.find(t=>t.id===first.id).done&&metric('today')===moved.tasks.filter(t=>t.day===4&&!t.done).reduce((a,t)=>a+t.min,0)-first.min&&metric('studied')===completed.tasks.filter(t=>t.done).reduce((a,t)=>a+t.min,0));
+doc=await load('2026-12-01');check('reload stable with original dates',JSON.parse(localStorage.getItem(key)).tasks.length===originalCount&&qs('#s-'+first.id).checked);
+doc=await load('2026-12-02');let next=JSON.parse(localStorage.getItem(key));check('next day carries still incomplete debt only',next.tasks.find(t=>t.id===first.id).day===4&&overdue.slice(1).every(o=>next.tasks.some(t=>t.id===o.id&&t.day===5&&t.originDay===o.day)));
+check('next day no task count growth',next.tasks.length===originalCount);
+check('debt list horizontal fit',doc.documentElement.scrollWidth<=win.innerWidth+1);
 localStorage.removeItem(key);
 }
 }
