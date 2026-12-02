@@ -31,3 +31,6 @@ On render, all incomplete tasks dated earlier than today's calendar date move to
 
 ## Task priorities
 Every task gets S/A/B/C or exam date elapsed, dynamically derived from its subject exam day, later of scheduled and actual calendar day, current task type, and emphasis on physics, chemistry, inquiry and history. First-pass work and modern Japanese get extra urgency. Ordinary schedule order is preserved; carried tasks are stably sorted by priority within their separate section, with reordering within equal priority. No task/estimate/progress mutation, no user-private local storage inspected. QA checks priority display, representative Dec 1 priorities and debt order. Priorities are estimates, not mandatory workload.
+
+## Exam schedule tab
+Five exam dates and 13 subjects are derived directly from the existing examDays map, not from mutable task data. The next/current exam date is highlighted; past dates are distinguished by calendar date (no exact period times inferred). Each row links to the corresponding daily plan. No storage or schedule changes. Browser regression verifies exact date/subject coverage, tab navigation, 48px touch controls, tablet fit, no horizontal overflow, and current/past/end status.

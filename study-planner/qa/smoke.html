@@ -21,6 +21,16 @@ const controls=[...doc.querySelectorAll('header button,.nav button,.day-nav butt
 if(width===777||width===1164)check(width+'x'+height+' all 13 days fit within viewport (max overflow '+Math.round(maxOverflow)+'px)',fits===13);
 else results.push('INFO '+width+'x'+height+' '+fits+'/13 fit, max overflow '+Math.round(maxOverflow)+'px; normal vertical scroll allowed');
 qs('[data-view="multi"]').click();check(width+'x'+height+' multi no horizontal overflow',doc.documentElement.scrollWidth<=win.innerWidth+1);qs('[data-view="day"]').click();
+qs('[data-view="exams"]').click();
+const examRows=[...doc.querySelectorAll('.exam-schedule-row')],expected=[['2026-12-04','数学Ⅲ','現代文','物理'],['2026-12-05','漢文','理数探究'],['2026-12-07','数学演習','英語Ⅲ','化学'],['2026-12-08','数学C','英語Ⅱ'],['2026-12-09','古文','英語Ⅰ','日本史']];
+check(width+'x'+height+' exam days and subjects',JSON.stringify(examRows.map(r=>[r.dataset.examDate,...[...r.querySelectorAll('.exam-subject')].map(e=>e.textContent)]))===JSON.stringify(expected));
+check(width+'x'+height+' exam tab selected',qs('[data-view="exams"]').getAttribute('aria-pressed')==='true');
+check(width+'x'+height+' next exam highlighted',qs('.exam-nearest').dataset.examDate==='2026-12-04');
+check(width+'x'+height+' exam no horizontal overflow',doc.documentElement.scrollWidth<=win.innerWidth+1);
+check(width+'x'+height+' exam buttons touch size',examRows.every(r=>{const b=r.querySelector('button').getBoundingClientRect();return b.width>=48&&b.height>=48}));
+if(width===777||width===1164)check(width+'x'+height+' exams fit on one screen',qs('.exam-schedule').getBoundingClientRect().bottom<=win.innerHeight+1);
+examRows[2].querySelector('button').click();check('exam schedule links to daily plan',qs('.day-nav select').value==='10');
+
 if(width===777){
 let select=qs('.day-nav select');select.value='2';select.dispatchEvent(new win.Event('change',{bubbles:true}));
 const before=qs('#summary').textContent;const checkbox=qs('#screen .task input');checkbox.click();check('checkbox updates completion',qs('#summary').textContent!==before&&qs('#screen .task input').checked);
@@ -81,6 +91,9 @@ doc=await load('2026-12-01');check('reload stable with original dates',JSON.pars
 doc=await load('2026-12-02');let next=JSON.parse(localStorage.getItem(key));check('next day carries still incomplete debt only',next.tasks.find(t=>t.id===first.id).day===4&&overdue.slice(1).every(o=>next.tasks.some(t=>t.id===o.id&&t.day===5&&t.originDay===o.day)));
 check('next day no task count growth',next.tasks.length===originalCount);check('priority rises as exam approaches',qs('#s-t4-0').closest('.task').dataset.priority==='0');
 check('debt list horizontal fit',doc.documentElement.scrollWidth<=win.innerWidth+1);
+doc=await load('2026-12-05');qs('[data-view="exams"]').click();check('exam today and past by calendar date',qs('.exam-nearest').dataset.examDate==='2026-12-05'&&qs('.exam-next').textContent.includes('本日の試験')&&doc.querySelectorAll('.exam-past').length===1);
+doc=await load('2026-12-10');qs('[data-view="exams"]').click();check('all exam dates elapsed',doc.querySelectorAll('.exam-past').length===5&&qs('.exam-next').textContent==='全日程終了');
+
 localStorage.removeItem(key);
 }
 }
